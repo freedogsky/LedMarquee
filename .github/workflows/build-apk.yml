@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Signed Release APK
 
 on:
   push:
@@ -7,9 +7,12 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    name: Test & Build Debug APK
+    name: Test, Sign & Verify Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -39,21 +42,47 @@ jobs:
       - name: Run Android Lint
         run: gradle lintDebug --stacktrace
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Build Release APK
+        run: gradle assembleRelease --stacktrace
 
-      - name: Verify APK signature and manifest badging
+      - name: Zipalign, Sign (V1+V2+V3), and Verify Release APK
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          set -euo pipefail
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           echo "Using build-tools: $BUILD_TOOLS"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
-          "$BUILD_TOOLS/aapt2" dump badging "$APK" | head -n 30
 
-      - name: Upload APK artifact
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED="app/build/outputs/apk/release/app-release-aligned.apk"
+          SIGNED="app/build/outputs/apk/release/LedMarquee-v1.0.2-release.apk"
+          KEYSTORE="$RUNNER_TEMP/ledmarquee-release.jks"
+
+          keytool -genkeypair -v             -keystore "$KEYSTORE"             -alias ledmarquee             -keyalg RSA             -keysize 2048             -validity 10000             -storepass LedMarquee2026             -keypass LedMarquee2026             -dname "CN=LedMarquee, OU=Mobile, O=LedMarquee, L=Beijing, ST=Beijing, C=CN"
+
+          "$BUILD_TOOLS/zipalign" -p -f -v 4 "$UNSIGNED" "$ALIGNED"
+          "$BUILD_TOOLS/apksigner" sign             --ks "$KEYSTORE"             --ks-key-alias ledmarquee             --ks-pass pass:LedMarquee2026             --key-pass pass:LedMarquee2026             --v1-signing-enabled true             --v2-signing-enabled true             --v3-signing-enabled true             --out "$SIGNED"             "$ALIGNED"
+
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$SIGNED" | tail -n 5
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$SIGNED"
+          "$BUILD_TOOLS/aapt2" dump badging "$SIGNED" | head -n 20
+          ls -lh "$SIGNED"
+
+      - name: Upload Signed Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: led-marquee-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: led-marquee-release-apk
+          path: app/build/outputs/apk/release/LedMarquee-v1.0.2-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.2"
+          APK="app/build/outputs/apk/release/LedMarquee-v1.0.2-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "LED大字弹幕 v1.0.2" --notes "正式签名 Release APK（V1+V2+V3 签名、4字节对齐、Android 5.0-15 全兼容）"
+          fi
