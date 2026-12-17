@@ -53,7 +53,7 @@ jobs:
 
           UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED="app/build/outputs/apk/release/app-release-aligned.apk"
-          SIGNED="app/build/outputs/apk/release/LedMarquee-v1.0.2-release.apk"
+          SIGNED="app/build/outputs/apk/release/LedMarquee-v1.0.3-release.apk"
           KEYSTORE="$RUNNER_TEMP/ledmarquee-release.jks"
 
           keytool -genkeypair -v             -keystore "$KEYSTORE"             -alias ledmarquee             -keyalg RSA             -keysize 2048             -validity 10000             -storepass LedMarquee2026             -keypass LedMarquee2026             -dname "CN=LedMarquee, OU=Mobile, O=LedMarquee, L=Beijing, ST=Beijing, C=CN"
@@ -70,7 +70,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: led-marquee-release-apk
-          path: app/build/outputs/apk/release/LedMarquee-v1.0.2-release.apk
+          path: app/build/outputs/apk/release/LedMarquee-v1.0.3-release.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -79,10 +79,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.2"
-          APK="app/build/outputs/apk/release/LedMarquee-v1.0.2-release.apk"
+          TAG="v1.0.3"
+          APK="app/build/outputs/apk/release/LedMarquee-v1.0.3-release.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "LED大字弹幕 v1.0.2" --notes "正式签名 Release APK（V1+V2+V3 签名、4字节对齐、Android 5.0-15 全兼容）"
+            gh release create "$TAG" "$APK" --title "LED大字弹幕 v1.0.3" --notes "正式签名 Release APK（V1+V2+V3 签名、4字节对齐、Android 5.0-15 全兼容）"
           fi
