@@ -98,4 +98,21 @@ class MarqueeMathTest {
         assertTrue(MarqueeMath.isBlinkVisible(elapsedMs = 1000L, intervalMs = 500L, enabled = true))
         assertTrue(MarqueeMath.isBlinkVisible(elapsedMs = 500L, intervalMs = 500L, enabled = false))
     }
+
+    @Test
+    fun clampSpeed_andChannels_handleEdgeValues() {
+        assertEquals(0f, MarqueeMath.clampSpeed(-50f), 0.001f)
+        assertEquals(MarqueeMath.MAX_SPEED_DP_PER_SEC, MarqueeMath.clampSpeed(9999f), 0.001f)
+
+        val argb = MarqueeMath.composeArgb(300, -10, 128)
+        assertEquals(255, MarqueeMath.redChannel(argb))
+        assertEquals(0, MarqueeMath.greenChannel(argb))
+        assertEquals(128, MarqueeMath.blueChannel(argb))
+
+        assertEquals(
+            0f,
+            MarqueeMath.computeScrollX(1f, 200f, 0f, 300f, ScrollDirection.RIGHT_TO_LEFT),
+            0.001f
+        )
+    }
 }
